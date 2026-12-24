@@ -33,8 +33,10 @@ Two providers, one menu bar item, zero setup. It reuses the credentials already 
 ## Capabilities and Constraints
 
 - Menu bar shows Claude Code on the left and Codex on the right, each with a 22×5 pt bar, a percentage and the 5-hour window's reset time, split by `│`.
-- Menu adds the 7-day window for both, with "resets in" and "at" times, plus Refresh now (⌘R) and Quit (⌘Q).
-- Bars are monochrome and follow the menu bar's appearance; above 60% they turn amber, above 80% red.
+- Menu adds the 7-day window for both, with "resets in" and "at" times, the Enable Codex support and Zen mode toggles, plus Refresh now (⌘R) and Quit (⌘Q).
+- Zen mode (off by default, since 1.1.0) shows one gray checkmark while every limit is on pace. A limit appears only when the current pace would exhaust it before the reset: bar, percentage, reset time, pace and time left, as in `62% 4:10 x2.5 ~1h30m`. Amber, or red at 30 minutes or less and once exhausted.
+- Zen mode pace is linear: the last hour for the 5-hour limit, the whole window so far for the weekly one. It skips the first 5% of a window and shortfalls under 5% of it, and always watches Codex.
+- Outside Zen mode, bars are monochrome and follow the menu bar's appearance; above 60% they turn amber, above 80% red.
 - A dim `∞` means a provider has not loaded yet: signed out, an API key instead of a ChatGPT login, or keychain access not granted.
 - An expired or missing window counts as 0%.
 - Polls every 5 minutes, redraws every 30 seconds.
@@ -58,12 +60,12 @@ Two providers, one menu bar item, zero setup. It reuses the credentials already 
 ## Evidence on Hand
 
 - Real menu bar captures: `img/screen-61.png` (61%, amber, resets 5:10) and `img/screen-82.png` (82%, red, resets 5:10). Low resolution, about 220×75 px.
-- Source code in `main.swift`, 546 lines.
+- Source code in `main.swift`, 767 lines.
 - No users, stars, testimonials, press, benchmarks or pricing exist. Do not fabricate them.
 
 ## Product Principles
 
 - Show the number, then get out of the way.
-- Own nothing: no account, no server, no settings.
+- Own nothing: no account, no server, no settings window.
 - Readable enough to audit in one sitting, because it touches credentials.
-- Quiet until it matters: monochrome until a threshold is crossed.
+- Quiet until it matters: a checkmark in Zen mode until the pace outruns the reset, monochrome bars otherwise until a threshold is crossed.

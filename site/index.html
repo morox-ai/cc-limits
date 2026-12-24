@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>cc-limits: Claude Code and Codex limits in your menu bar</title>
-  <meta name="description" content="A native macOS menu bar app that shows your Claude Code and Codex usage limits and when they reset. No account, no API key, no settings.">
+  <meta name="description" content="A native macOS menu bar app for Claude Code and Codex limits. Zen mode shows a checkmark while you are on pace and speaks up only when you would run out before the reset.">
   <meta name="theme-color" content="#f5f5f7">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="cc-limits: know your limits">
-  <meta property="og:description" content="Claude Code and Codex usage, always in your Mac's menu bar.">
+  <meta property="og:title" content="cc-limits: forget your limits">
+  <meta property="og:description" content="A checkmark in your Mac's menu bar while Claude Code and Codex are on pace. A warning when you'd run out before the reset.">
   <meta property="og:url" content="https://cc-limits.morox.ai/">
   <meta property="og:image" content="https://cc-limits.morox.ai/og.png">
   <link rel="canonical" href="https://cc-limits.morox.ai/">
@@ -35,8 +35,8 @@
   <main id="main">
     <section class="hero" id="top">
       <div class="hero-copy">
-        <h1>Know your limits.</h1>
-        <p class="lede">Claude Code and Codex usage, always in your Mac's menu bar. Because the agent stopping mid-refactor is a bad way to check.</p>
+        <h1>Forget your limits.</h1>
+        <p class="lede">A checkmark in your Mac's menu bar while Claude Code and Codex are on pace. A warning when you'd run out before the reset.</p>
         <div class="cmd cmd-hero">
           <code>brew install morox-ai/tap/cc-limits</code>
           <button class="copy" type="button" data-copy="brew install morox-ai/tap/cc-limits" aria-label="Copy install command">
@@ -55,7 +55,7 @@
           </div>
           <div class="menubar-right">
             <button class="status-btn" type="button" data-status-btn aria-expanded="false" aria-controls="demo-menu">
-              <span class="status" data-status role="img" aria-label="Claude Code 61 percent used, Codex 24 percent used"></span>
+              <span class="status" data-status="hero" role="img" aria-label="Claude Code and Codex are on pace"></span>
             </button>
             <svg class="tray hide-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5a12.5 12.5 0 0 1 17 0M7 13.2a7.6 7.6 0 0 1 10 0M10.4 16.8a2.6 2.6 0 0 1 3.2 0"/></svg>
             <span class="clock" data-clock aria-hidden="true"></span>
@@ -78,29 +78,76 @@
           <p class="menu-head">Claude Code</p>
           <p class="menu-row" data-row="claude-five"></p>
           <p class="menu-row" data-row="claude-week"></p>
+          <hr data-codex-part>
+          <p class="menu-head" data-codex-part>Codex</p>
+          <p class="menu-row" data-row="codex-five" data-codex-part></p>
+          <p class="menu-row" data-row="codex-week" data-codex-part></p>
           <hr>
-          <p class="menu-head">Codex</p>
-          <p class="menu-row" data-row="codex-five"></p>
-          <p class="menu-row" data-row="codex-week"></p>
+          <button class="menu-action menu-check" type="button" data-toggle="codex" aria-pressed="true" disabled>Enable Codex support</button>
+          <button class="menu-action menu-check" type="button" data-toggle="zen" aria-pressed="true">Zen mode</button>
           <hr>
           <button class="menu-action" type="button" data-menu-close>Refresh now<kbd>⌘R</kbd></button>
           <button class="menu-action" type="button" data-menu-close>Quit<kbd>⌘Q</kbd></button>
         </div>
 
         </div>
-      <figcaption>Simulated, with demo numbers. Click the bars to open and close the menu.</figcaption>
+      <figcaption>Simulated, with demo numbers. Click the status item for the menu, then untick Zen mode to see what it replaces.</figcaption>
       </figure>
+    </section>
+
+    <section class="block" id="zen" aria-labelledby="zen-title">
+      <div class="block-head">
+        <h2 id="zen-title">Zen mode does the math.</h2>
+        <p>84% is fine when the window resets in half an hour. 40% is trouble when it only took you one. Zen mode checks your pace against the reset and stays a gray checkmark until you won't make it.</p>
+      </div>
+
+      <div class="panel lab">
+        <div class="zen-stage" data-zen-stage="fine">
+          <div class="zen-pair">
+            <div class="zen-view">
+              <span class="status" data-status="zen-off" role="img" aria-label="84 percent used"></span>
+              <p>Percentages</p>
+            </div>
+            <div class="zen-view">
+              <span class="status" data-status="zen-on" role="img" aria-label="On pace"></span>
+              <p>Zen mode</p>
+            </div>
+          </div>
+          <p class="zen-verdict" data-zen-verdict aria-live="polite"></p>
+          <div class="seg seg-wide" role="group" aria-label="Example">
+            <button type="button" data-zen-preset="fine" aria-pressed="true">Looks bad, is fine</button>
+            <button type="button" data-zen-preset="trouble" aria-pressed="false">Looks fine, is bad</button>
+          </div>
+        </div>
+        <div class="lab-controls">
+          <label class="slider slider-plain">
+            <span class="slider-label">Used</span>
+            <input type="range" min="0" max="100" value="84" autocomplete="off" data-zen-input="used">
+            <output class="slider-value" data-zen-value="used">84%</output>
+          </label>
+          <label class="slider slider-plain">
+            <span class="slider-label">Resets in</span>
+            <input type="range" min="5" max="300" step="5" value="30" autocomplete="off" data-zen-input="left">
+            <output class="slider-value" data-zen-value="left">0:30</output>
+          </label>
+        </div>
+      </div>
+
+      <div class="split">
+        <p class="aside"><b>x2.7</b> means you're going 2.7 times faster than the rest of the window allows. <b>~1h30m</b> is when you hit the limit. At 30 minutes, everything turns red.</p>
+        <p class="aside">The weekly limit and Codex follow the same rule and stay out of sight until they need you. It's off by default: tick Zen mode in the menu.</p>
+      </div>
     </section>
 
     <section class="block" aria-labelledby="quiet-title">
       <div class="block-head">
-        <h2 id="quiet-title">Quiet until it matters.</h2>
-        <p>Below 60% the bars match your menu bar and ask for nothing. Past 60% they go amber. Past 80%, red. Try it.</p>
+        <h2 id="quiet-title">Or keep the numbers.</h2>
+        <p>Without Zen mode you see both tools all the time. Below 60% the bars match your menu bar and ask for nothing. Past 60% they go amber. Past 80%, red.</p>
       </div>
 
       <div class="panel lab">
         <div class="lab-stage" data-stage="dark">
-          <span class="status status-lg" data-status role="img" aria-label="Claude Code 61 percent used, Codex 24 percent used"></span>
+          <span class="status status-lg" data-status="lab" role="img" aria-label="Claude Code 61 percent used, Codex 24 percent used"></span>
           <div class="seg" role="group" aria-label="Menu bar appearance">
             <button type="button" data-appearance="dark" aria-pressed="true">Dark</button>
             <button type="button" data-appearance="light" aria-pressed="false">Light</button>
@@ -121,7 +168,7 @@
       </div>
 
       <div class="split split-code">
-        <p class="aside">That's the entire alert system. No notifications, no sounds, no badge count.</p>
+        <p class="aside">Either way, that's the entire alert system. No notifications, no sounds, no badge count.</p>
         <pre class="code" tabindex="0" aria-label="The warningColor function from main.swift"><code><span class="l"><span class="k">func</span> warningColor(for utilization: <span class="t">Double</span>) -&gt; <span class="t">NSColor</span>? {</span><span class="l l-in"><span class="k">if</span> utilization &gt; <span class="n">80</span> { <span class="k">return</span> redColor }</span><span class="l l-in"><span class="k">if</span> utilization &gt; <span class="n">60</span> { <span class="k">return</span> amberColor }</span><span class="l l-in"><span class="k">return nil</span></span><span class="l">}</span></code></pre>
       </div>
     </section>
@@ -146,7 +193,7 @@
 
       <div class="split">
         <p class="aside">Those are the only two network calls it makes. No analytics, no server of its own.</p>
-        <p class="aside">It touches your credentials, so read it first. One Swift file, about 550 lines, no dependencies. <a href="https://github.com/morox-ai/cc-limits/blob/main/main.swift">Read main.swift</a></p>
+        <p class="aside">It touches your credentials, so read it first. One Swift file, under 800 lines, no dependencies. <a href="https://github.com/morox-ai/cc-limits/blob/main/main.swift">Read main.swift</a></p>
       </div>
     </section>
 
@@ -179,7 +226,8 @@
         </div>
       </div>
 
-      <p class="aside aside-wide">Needs up-to-date Xcode Command Line Tools. On first launch macOS asks for keychain access: choose Always Allow. For Codex, sign in with <code>codex login</code> using a ChatGPT account.</p>
+      <p class="aside aside-wide">Then tick Zen mode in the menu and get back to work.</p>
+      <p class="aside aside-wide aside-next">Needs up-to-date Xcode Command Line Tools. On first launch macOS asks for keychain access: choose Always Allow. For Codex, sign in with <code>codex login</code> using a ChatGPT account.</p>
     </section>
 
     <section class="block" aria-labelledby="know-title">
@@ -191,6 +239,10 @@
         <div>
           <dt>Why is there a dim ∞ in my menu bar?</dt>
           <dd>That provider hasn't loaded yet. Usually you're signed out or macOS is still waiting on keychain permission. To fix the second one, run <code>brew services stop cc-limits</code>, then <code>cc-limits</code>, choose Always Allow, quit from the menu and start the service again.</dd>
+        </div>
+        <div>
+          <dt>How does Zen mode measure my pace?</dt>
+          <dd>A straight line. The 5-hour limit uses your last hour. The weekly one uses the whole window so far, so nights and weekends count. It skips the first 5% of a window, and it won't bother you over a shortfall smaller than that.</dd>
         </div>
         <div>
           <dt>Does it work with an API key?</dt>

@@ -212,8 +212,8 @@ A cool greyscale skeleton with a single blue for action, one graphite for the pr
 - **Link Blue** (#0066cc): Inline text links and the hover state of the Install pill.
 
 ### Secondary
-- **Threshold Amber** (#d99900): The status item past 60% usage, nowhere else. Same value as `amberColor` in `main.swift`.
-- **Threshold Red** (#db3833): The status item past 80% usage, nowhere else. Same value as `redColor` in `main.swift`.
+- **Threshold Amber** (#d99900): The status item past 60% usage, or in Zen mode when the pace outruns the reset, nowhere else. Same value as `amberColor` in `main.swift`.
+- **Threshold Red** (#db3833): The status item past 80% usage, or in Zen mode with 30 minutes or less to the limit, nowhere else. Same value as `redColor` in `main.swift`.
 
 ### Neutral
 - **Cool Ground** (#f5f5f7): Page background and the inset command pill inside a panel.
@@ -228,7 +228,7 @@ A cool greyscale skeleton with a single blue for action, one graphite for the pr
 - **Glass tints**: Nav (rgba(245, 245, 247, 0.72)), simulated menu bar (rgba(30, 32, 36, 0.5)), simulated menu (rgba(44, 46, 50, 0.72)), simulated terminal (rgba(16, 17, 19, 0.86), translucent with no blur).
 
 ### Named Rules
-**The Threshold Colors Rule.** Amber and red belong to the app. They appear only on a status item group, past 60% and past 80%, exactly as `warningColor` in `main.swift` assigns them. They are not the page's warning, error or highlight colors, and their values do not change for the page's convenience.
+**The Threshold Colors Rule.** Amber and red belong to the app. They appear only on a status item group, past 60% and past 80%, exactly as `warningColor` in `main.swift` assigns them, or in Zen mode as `zenColor` does. They are not the page's warning, error or highlight colors, and their values do not change for the page's convenience.
 
 **The One Blue Rule.** Blue means action and its direct feedback. No decorative blue, no blue headings, no second accent hue.
 
@@ -313,16 +313,19 @@ One kind: the unified panel.
 A 54px sticky frosted bar: brand mark and name at left (22px mark, 15px at 650, -0.01em), one quiet text link and the Install pill at right. The text link hides at 680px; the pill stays.
 
 ### Status item
-The signature component and the reason the page exists. Every dimension scales from one unit (`--u`) using the app's own numbers: 22 by 5 bar, 4 gap, 6 group gap, 11 type. Scale the unit and nothing else (1.55px in the hero menu bar, up to 4px in the lab). It inherits a white or Ink label by appearance, and a group takes amber or red through `currentColor`, tinting bar, percentage and reset time together over 0.25s. The separator is the app's own `│` at 50% opacity.
+The signature component and the reason the page exists. Every dimension scales from one unit (`--u`) using the app's own numbers: 22 by 5 bar, 4 gap, 6 group gap, 11 type. Scale the unit and nothing else (1.55px in the hero menu bar, up to 4px in the lab). It inherits a white or Ink label by appearance, and a group takes amber or red through `currentColor`, tinting bar and percentage over 0.25s while the reset time keeps the label color. In Zen mode the whole group is tinted, including the reset time and pace, and a calm item is the app's own 13 by 10 checkmark at 50% opacity. The separator is the app's own `│` at 50% opacity.
 
 ### Slider
-Native range input with a 6px pill track and a 26px white thumb that scales to 1.08 on press, in a 44px tall hit area. Tick marks at exactly 60% and 80% are compensated for thumb width, so the thumb center and the threshold agree.
+Native range input with a 6px pill track and a 26px white thumb that scales to 1.08 on press, in a 44px tall hit area. The usage sliders carry tick marks at exactly 60% and 80%, compensated for thumb width, so the thumb center and the threshold agree. The Zen mode sliders have no thresholds and use a plain track.
 
 ### Segmented control
 A pill trough of 24% neutral grey with a sliding white thumb, 0.25s on the quart ease-out. It sits on either ground, so its trough is neutral, and each 30px button extends to a 44px hit area.
 
+### Zen comparison
+A graphite stage above two plain sliders. The same usage renders twice side by side, as percentages and as Zen mode, with one white sentence below giving the verdict in words. A segmented control holds two presets; when the sliders leave a preset, its thumb fades out. The panes stack at 680px.
+
 ### Simulated desktop
-A 26px graphite region with two soft radial wallpaper lights, holding a glass menu bar, a terminal window and the menu. The menu materializes with opacity, scale and blur moving together: 0.4s on the spring curve in, 0.26s out, anchored toward its trigger, and Escape or an outside click closes it. Menu rows are 72% white; the hovered action fills with Action Blue. Simulations are captioned as simulated with demo numbers.
+A 26px graphite region with two soft radial wallpaper lights, holding a glass menu bar, a terminal window and the menu. The menu materializes with opacity, scale and blur moving together: 0.4s on the spring curve in, 0.26s out, anchored toward its trigger, and Escape or an outside click closes it. Menu rows are 72% white; the hovered action fills with Action Blue. Toggles carry a drawn checkmark, and a disabled one drops to 45% white. The status item opens as a calm checkmark, then the warning wipes in from the right over 0.6s before the menu opens. Simulations are captioned as simulated with demo numbers.
 
 ### Code block
 Graphite, 18px radius, 20 by 22px padding, monospace at 1.7. Syntax uses white weight rather than hue: keywords and numbers at full white 600, types at 86%, the rest at 66%. It is real source, quoted from the app.

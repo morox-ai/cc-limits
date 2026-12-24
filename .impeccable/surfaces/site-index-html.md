@@ -17,7 +17,7 @@ Constraints: no metaphors or themed worlds, the user rejected them outright. Sty
 
 THESIS: The product is the page. A tiny menu bar item is shown exactly as it renders, and the page refuses metaphor, feature-card grids and invented social proof.
 OWN-WORLD: Cool #f5f5f7 ground, white panels with hairlines, system SF, graphite #17181b for the product stage. Blue only for action; amber #d99900 and red #db3833 only where the app itself uses them.
-STORY: Visitors recognise the cutoff, see the bars and thresholds behave, confirm what it touches, then copy two commands.
-FIRST VIEWPORT: Centered 88px "Know your limits.", one lede, the install command pill with copy. Below, a 1240px graphite macOS desktop that breaks out of the 1080 grid: glass menu bar, the status item, its menu open over a terminal.
-FORM: Category standard, chosen after the user rejected all dealt directions; position: outside the ordered list; seed key de0e547e. Signature interaction: on load the Claude bar climbs across 60% into amber and the menu opens; sliders drive the exact status item and the hero menu; Dark/Light applies to the lab stage only.
+STORY: Visitors see the checkmark turn into a warning, compare percentages with Zen mode on the same numbers, confirm what it touches, then copy two commands.
+FIRST VIEWPORT: Centered 88px "Forget your limits.", one lede, the install command pill with copy. Below, a 1240px graphite macOS desktop that breaks out of the 1080 grid: glass menu bar, the status item, its menu open over a terminal.
+FORM: Category standard, chosen after the user rejected all dealt directions; position: outside the ordered list; seed key de0e547e. Signature interaction: on load the calm checkmark turns into an amber pace warning and the menu opens, where Zen mode can be unticked; two sliders drive the percentages and Zen mode side by side; Dark/Light applies to the lab stage only.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
