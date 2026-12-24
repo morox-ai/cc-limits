@@ -21,20 +21,47 @@ macOS may ask for keychain access on first launch. Choose "Always Allow" so the 
 
 The menu bar shows Claude Code on the left and Codex on the right. Each side has a progress bar, the percentage used and the reset time of the 5-hour window.
 
+<img src="img/percentages.png" height="28" alt="Claude Code at 62% in amber, resets at 4:10. Codex at 24%, resets at 2:25.">
+
 Bars stay monochrome until they matter: amber above 60%, red above 80%.
 
-The menu adds the 7-day window for both, plus Refresh now (⌘R) and Quit (⌘Q).
+The menu adds the 7-day window for both, Enable Codex support, Zen mode, Refresh now (⌘R) and Quit (⌘Q).
 
-Tick Zen mode in the menu to see a limit only when your current pace would hit it before the reset. While everything is on plan, the menu bar shows a single gray `✓`. Otherwise it shows that limit in amber, for example `62% 4:10 x2.5 ~1h30m`:
-
-- `x2.5` means you are spending 2.5 times faster than the rest of the window allows.
-- `~1h30m` is the time left before you hit the limit. At 30 minutes or less, everything turns red.
-
-The weekly limit and Codex follow the same rule and appear only when they need attention. The 5-hour pace comes from the last hour, the weekly pace from the whole window so far. Zen mode stays quiet for the first 5% of a window and when the shortfall is under 5% of it.
-
-Don't use Codex? Untick Enable Codex support in the menu. The app hides that side and stops reading the Codex credential. Zen mode always watches Codex, so while it is on the item is ticked and grayed out, and the credential is read again. Your own choice comes back when you turn Zen mode off.
+Don't use Codex? Untick Enable Codex support. The app hides that side and stops reading the Codex credential.
 
 A dim `∞` means that side has not loaded yet. Usually you are signed out, Codex is using an API key instead of a ChatGPT login, or keychain access has not been granted.
+
+## Zen mode
+
+84% is fine when the window resets in half an hour. 40% is trouble when it only took you one. Zen mode checks your pace against the reset and shows a limit only when you would run out first. It is off by default: tick Zen mode in the menu.
+
+| Menu bar | What it means |
+| --- | --- |
+| <img src="img/zen-calm.png" height="28" alt="A gray checkmark"> | Everything lasts until its reset. |
+| <img src="img/zen-amber.png" height="28" alt="62%, 4:10, x2.5, ~1h30m in amber"> | At this pace the 5-hour limit runs out before the reset at 4:10. |
+| <img src="img/zen-red.png" height="28" alt="90%, 1:55, x3.9, ~23m in red"> | 30 minutes or less until you hit the limit. |
+| <img src="img/zen-weekly.png" height="28" alt="58%, Mon 12:25, x1.8, ~2d4h in amber"> | The weekly limit is the problem. Its reset time includes the day. |
+| <img src="img/zen-codex.png" height="28" alt="A gray checkmark, then 62%, 4:10, x2.5, ~1h30m in amber"> | Claude Code is fine, Codex is not. |
+| <img src="img/zen-exhausted.png" height="28" alt="100%, 4:10 in red"> | You are out until 4:10. |
+
+`x2.5` means you are spending 2.5 times faster than the rest of the window allows. `~1h30m` is the time left before you hit the limit.
+
+### The formula
+
+It is a straight line:
+
+```
+speed         = percent spent / time it took
+time to limit = (100 - used) / speed
+pace          = time to reset / time to limit
+```
+
+- **5-hour limit:** speed comes from the last hour, so it follows what you are doing now. Until the app has an hour of data, it uses the average since the window started.
+- **Weekly limit:** speed is the average since the window started, so nights and weekends count.
+- **Quiet start:** no forecast for the first 5% of a window. That is 15 minutes of the 5-hour one and about 8 hours of the weekly one.
+- **Small shortfalls:** no warning if you would miss the reset by less than 5% of the window. For the weekly limit this means no warning in its last 8 hours, until it is exhausted.
+
+Zen mode always watches Codex, even if you turned it off. While Zen mode is on, Enable Codex support is ticked and grayed out, and the app reads the Codex credential. Your own choice comes back when you turn Zen mode off.
 
 ## What it touches
 
