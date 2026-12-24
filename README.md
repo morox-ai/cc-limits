@@ -25,7 +25,14 @@ Bars stay monochrome until they matter: amber above 60%, red above 80%.
 
 The menu adds the 7-day window for both, plus Refresh now (⌘R) and Quit (⌘Q).
 
-Don't use Codex? Untick Enable Codex support in the menu. The app hides that side and stops reading the Codex credential.
+Tick Zen mode in the menu to see a limit only when your current pace would hit it before the reset. While everything is on plan, the menu bar shows a single gray `✓`. Otherwise it shows that limit in amber, for example `62% 4:10 x2.5 ~1h30m`:
+
+- `x2.5` means you are spending 2.5 times faster than the rest of the window allows.
+- `~1h30m` is the time left before you hit the limit. At 30 minutes or less, everything turns red.
+
+The weekly limit and Codex follow the same rule and appear only when they need attention. The 5-hour pace comes from the last hour, the weekly pace from the whole window so far. Zen mode stays quiet for the first 5% of a window and when the shortfall is under 5% of it.
+
+Don't use Codex? Untick Enable Codex support in the menu. The app hides that side and stops reading the Codex credential. Zen mode always watches Codex, so while it is on the item is ticked and grayed out, and the credential is read again. Your own choice comes back when you turn Zen mode off.
 
 A dim `∞` means that side has not loaded yet. Usually you are signed out, Codex is using an API key instead of a ChatGPT login, or keychain access has not been granted.
 

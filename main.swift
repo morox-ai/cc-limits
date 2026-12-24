@@ -3,9 +3,74 @@ import AppKit
 struct WindowUsage {
     var utilization: Double
     var resetsAt: Date
+    var length: TimeInterval
+
+    var startsAt: Date { resetsAt.addingTimeInterval(-length) }
+    var isExhausted: Bool { utilization >= 100 }
 
     func isActive(at date: Date = Date()) -> Bool {
         resetsAt > date
+    }
+}
+
+struct Forecast {
+    let limitAt: Date
+    let pace: Double
+}
+
+struct TrackedLimit {
+    private static let noiseFraction = 0.05
+
+    let lookback: TimeInterval?
+    private(set) var usage: WindowUsage?
+    private(set) var forecast: Forecast?
+    private var samples: [(date: Date, utilization: Double)] = []
+
+    init(lookback: TimeInterval? = nil) {
+        self.lookback = lookback
+    }
+
+    mutating func record(_ newUsage: WindowUsage?, at now: Date = Date()) {
+        usage = newUsage
+        forecast = nil
+        guard let newUsage else {
+            samples = []
+            return
+        }
+
+        var baseline = (date: newUsage.startsAt, utilization: 0.0)
+        if let lookback {
+            samples.removeAll { $0.date < newUsage.startsAt }
+            if let index = samples.lastIndex(where: { now.timeIntervalSince($0.date) >= lookback }) {
+                baseline = samples[index]
+                samples.removeFirst(index)
+            }
+            samples.append((date: now, utilization: newUsage.utilization))
+        }
+        forecast = Self.forecast(for: newUsage, since: baseline, at: now)
+    }
+
+    private static func forecast(
+        for usage: WindowUsage,
+        since baseline: (date: Date, utilization: Double),
+        at now: Date
+    ) -> Forecast? {
+        let noise = usage.length * noiseFraction
+        let elapsed = now.timeIntervalSince(baseline.date)
+        let spent = usage.utilization - baseline.utilization
+        guard
+            !usage.isExhausted,
+            now.timeIntervalSince(usage.startsAt) >= noise,
+            elapsed > 0,
+            spent > 0
+        else {
+            return nil
+        }
+
+        let timeToLimit = (100 - usage.utilization) * elapsed / spent
+        let timeToReset = usage.resetsAt.timeIntervalSince(now)
+        guard timeToReset - timeToLimit >= noise else { return nil }
+        return Forecast(limitAt: now.addingTimeInterval(timeToLimit), pace: timeToReset / timeToLimit)
     }
 }
 
@@ -19,14 +84,21 @@ enum Settings {
         get { UserDefaults.standard.object(forKey: codexEnabledKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: codexEnabledKey) }
     }
+
+    private static let zenModeKey = "zenMode"
+
+    static var zenMode: Bool {
+        get { UserDefaults.standard.bool(forKey: zenModeKey) }
+        set { UserDefaults.standard.set(newValue, forKey: zenModeKey) }
+    }
 }
 
 final class ProviderState {
     let name: String
     let fetch: UsageFetcher
     var isEnabled: Bool
-    var fiveHour: WindowUsage?
-    var sevenDay: WindowUsage?
+    var fiveHour = TrackedLimit(lookback: 3_600)
+    var sevenDay = TrackedLimit()
     var hasLoaded = false
 
     init(name: String, isEnabled: Bool = true, fetch: @escaping UsageFetcher) {
@@ -39,9 +111,14 @@ final class ProviderState {
 final class AppState {
     let claude = ProviderState(name: "Claude Code", fetch: fetchClaudeUsage)
     let codex = ProviderState(name: "Codex", isEnabled: Settings.codexEnabled, fetch: fetchCodexUsage)
+    var isZenMode = Settings.zenMode
 
     var providers: [ProviderState] { [claude, codex] }
-    var enabledProviders: [ProviderState] { providers.filter(\.isEnabled) }
+    var enabledProviders: [ProviderState] { providers.filter(isEnabled) }
+
+    func isEnabled(_ provider: ProviderState) -> Bool {
+        isZenMode || provider.isEnabled
+    }
 }
 
 func readClaudeToken() -> String? {
@@ -111,7 +188,7 @@ private func parseDouble(_ value: Any?) -> Double? {
     return nil
 }
 
-private func parseWindow(_ dict: [String: Any]?) -> WindowUsage? {
+private func parseWindow(_ dict: [String: Any]?, length: TimeInterval) -> WindowUsage? {
     guard
         let dict = dict,
         let utilization = parseDouble(dict["utilization"]),
@@ -120,7 +197,7 @@ private func parseWindow(_ dict: [String: Any]?) -> WindowUsage? {
     else {
         return nil
     }
-    return WindowUsage(utilization: utilization, resetsAt: resetsAt)
+    return WindowUsage(utilization: utilization, resetsAt: resetsAt, length: length)
 }
 
 func fetchClaudeUsage(completion: @escaping (UsageSnapshot?) -> Void) {
@@ -156,8 +233,8 @@ func fetchClaudeUsage(completion: @escaping (UsageSnapshot?) -> Void) {
                 return
             }
 
-            let fiveHour = parseWindow(json["five_hour"] as? [String: Any])
-            let sevenDay = parseWindow(json["seven_day"] as? [String: Any])
+            let fiveHour = parseWindow(json["five_hour"] as? [String: Any], length: 5 * 3_600)
+            let sevenDay = parseWindow(json["seven_day"] as? [String: Any], length: 7 * 86_400)
             finish((fiveHour: fiveHour, sevenDay: sevenDay))
         }
         task.resume()
@@ -180,7 +257,7 @@ func readCodexCredentials() -> (accessToken: String, accountID: String)? {
     return (accessToken: accessToken, accountID: accountID)
 }
 
-private func parseCodexWindow(_ dict: [String: Any]?) -> (seconds: Double, usage: WindowUsage)? {
+private func parseCodexWindow(_ dict: [String: Any]?) -> WindowUsage? {
     guard
         let dict = dict,
         let utilization = parseDouble(dict["used_percent"]),
@@ -189,8 +266,7 @@ private func parseCodexWindow(_ dict: [String: Any]?) -> (seconds: Double, usage
     else {
         return nil
     }
-    let usage = WindowUsage(utilization: utilization, resetsAt: Date(timeIntervalSince1970: resetAt))
-    return (seconds: seconds, usage: usage)
+    return WindowUsage(utilization: utilization, resetsAt: Date(timeIntervalSince1970: resetAt), length: seconds)
 }
 
 func fetchCodexUsage(completion: @escaping (UsageSnapshot?) -> Void) {
@@ -231,8 +307,8 @@ func fetchCodexUsage(completion: @escaping (UsageSnapshot?) -> Void) {
             let windows = ["primary_window", "secondary_window"].compactMap {
                 parseCodexWindow(rateLimit[$0] as? [String: Any])
             }
-            let fiveHour = windows.first { $0.seconds < 86_400 }?.usage
-            let sevenDay = windows.first { $0.seconds >= 86_400 }?.usage
+            let fiveHour = windows.first { $0.length < 86_400 }
+            let sevenDay = windows.first { $0.length >= 86_400 }
             finish((fiveHour: fiveHour, sevenDay: sevenDay))
         }
         task.resume()
@@ -266,6 +342,16 @@ func formatSevenDay(_ remaining: TimeInterval) -> String {
     return "\(minutes)m"
 }
 
+func formatTimeToLimit(_ remaining: TimeInterval) -> String {
+    let totalMinutes = Int(max(0, remaining)) / 60
+    let days = totalMinutes / 1_440
+    let hours = (totalMinutes % 1_440) / 60
+    let minutes = totalMinutes % 60
+    if days >= 1 { return "~\(days)d\(hours)h" }
+    if hours >= 1 { return "~\(hours)h\(minutes)m" }
+    return "~\(minutes)m"
+}
+
 func formatFiveHour(resetsAt: Date) -> String {
     formatFiveHour(remaining(until: resetsAt))
 }
@@ -277,6 +363,7 @@ func formatSevenDay(resetsAt: Date) -> String {
 private let menuBarFont = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
 private let barWidth: CGFloat = 22
 private let barHeight: CGFloat = 5
+private let checkmarkSize = NSSize(width: 13, height: 10)
 private let elementGap: CGFloat = 4
 private let groupGap: CGFloat = 6
 private let imageHeight: CGFloat = 18
@@ -291,6 +378,17 @@ func warningColor(for utilization: Double) -> NSColor? {
     return nil
 }
 
+func zenColor(for limit: TrackedLimit, at now: Date) -> NSColor? {
+    guard let usage = limit.usage, usage.isActive(at: now) else { return nil }
+    if usage.isExhausted { return redColor }
+    guard let forecast = limit.forecast else { return nil }
+    return forecast.limitAt.timeIntervalSince(now) <= 30 * 60 ? redColor : amberColor
+}
+
+private func paceString(_ forecast: Forecast, at now: Date) -> String {
+    String(format: "x%.1f ", forecast.pace) + formatTimeToLimit(forecast.limitAt.timeIntervalSince(now))
+}
+
 private func percentString(_ utilization: Double) -> String {
     String(format: "%d%%", Int(utilization.rounded()))
 }
@@ -298,7 +396,8 @@ private func percentString(_ utilization: Double) -> String {
 private enum RenderSegment {
     case text(String, NSColor)
     case bar(Double, NSColor)
-    case separator(NSColor)
+    case checkmark(NSColor)
+    case separator(String, NSColor)
 }
 
 private func textAttributes(_ color: NSColor) -> [NSAttributedString.Key: Any] {
@@ -311,8 +410,10 @@ private func segmentWidth(_ segment: RenderSegment) -> CGFloat {
         return (string as NSString).size(withAttributes: textAttributes(color)).width
     case .bar:
         return barWidth
-    case let .separator(color):
-        return ("│" as NSString).size(withAttributes: textAttributes(color)).width
+    case .checkmark:
+        return checkmarkSize.width
+    case let .separator(glyph, color):
+        return (glyph as NSString).size(withAttributes: textAttributes(color)).width
     }
 }
 
@@ -348,20 +449,44 @@ private func drawBar(utilization: Double, color: NSColor, x: CGFloat) {
     }
 }
 
+private func drawCheckmark(color: NSColor, x: CGFloat) {
+    let lineWidth: CGFloat = 1.8
+    let y = (imageHeight - checkmarkSize.height) / 2
+    let bounds = NSRect(origin: NSPoint(x: x, y: y), size: checkmarkSize).insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+    let path = NSBezierPath()
+    path.move(to: NSPoint(x: bounds.minX, y: bounds.minY + bounds.height * 0.45))
+    path.line(to: NSPoint(x: bounds.minX + bounds.width * 0.36, y: bounds.minY))
+    path.line(to: NSPoint(x: bounds.maxX, y: bounds.maxY))
+    path.lineWidth = lineWidth
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    color.setStroke()
+    path.stroke()
+}
+
 private func drawSegment(_ segment: RenderSegment, x: CGFloat) {
     switch segment {
     case let .text(string, color):
         drawText(string, color: color, x: x)
     case let .bar(utilization, color):
         drawBar(utilization: utilization, color: color, x: x)
-    case let .separator(color):
-        drawText("│", color: color.withAlphaComponent(0.5), x: x)
+    case let .checkmark(color):
+        drawCheckmark(color: color, x: x)
+    case let .separator(glyph, color):
+        drawText(glyph, color: color.withAlphaComponent(0.5), x: x)
     }
 }
 
 private let statusResetTimeFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.dateFormat = "h:mm"
+    formatter.locale = Locale(identifier: "en_US")
+    return formatter
+}()
+
+private let statusWeeklyResetTimeFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "EEE h:mm"
     formatter.locale = Locale(identifier: "en_US")
     return formatter
 }()
@@ -377,7 +502,7 @@ private func statusSegments(for provider: ProviderState, at now: Date) -> [Rende
         return [.text("∞", baseColor.withAlphaComponent(0.4))]
     }
 
-    let five = activeWindow(provider.fiveHour, at: now)
+    let five = activeWindow(provider.fiveHour.usage, at: now)
     let utilization = five?.utilization ?? 0
     let tint = warningColor(for: utilization) ?? baseColor
 
@@ -391,16 +516,53 @@ private func statusSegments(for provider: ProviderState, at now: Date) -> [Rende
     return segments
 }
 
-func renderStatusImage(state: AppState) -> NSImage {
-    let now = Date()
-    let hasWarning = state.enabledProviders.contains {
-        warningColor(for: activeWindow($0.fiveHour, at: now)?.utilization ?? 0) != nil
+private func zenLimitSegments(
+    for limit: TrackedLimit,
+    resetFormatter: DateFormatter,
+    at now: Date
+) -> [RenderSegment]? {
+    guard let usage = limit.usage, let tint = zenColor(for: limit, at: now) else { return nil }
+    var segments: [RenderSegment] = [
+        .bar(usage.utilization, tint),
+        .text(percentString(usage.utilization), tint),
+        .text(resetFormatter.string(from: usage.resetsAt), tint),
+    ]
+    if let forecast = limit.forecast {
+        segments.append(.text(paceString(forecast, at: now), tint))
     }
-    let segments = Array(
-        state.enabledProviders
-            .map { statusSegments(for: $0, at: now) }
-            .joined(separator: [RenderSegment.separator(NSColor.labelColor)])
-    )
+    return segments
+}
+
+private func zenSegments(for provider: ProviderState, at now: Date) -> [RenderSegment] {
+    let limits = [
+        zenLimitSegments(for: provider.fiveHour, resetFormatter: statusResetTimeFormatter, at: now),
+        zenLimitSegments(for: provider.sevenDay, resetFormatter: statusWeeklyResetTimeFormatter, at: now),
+    ]
+    return Array(limits.compactMap { $0 }.joined(separator: [RenderSegment.separator("·", NSColor.labelColor)]))
+}
+
+private func zenProviderSegments(state: AppState, at now: Date) -> [[RenderSegment]] {
+    let quietColor = NSColor.labelColor.withAlphaComponent(0.5)
+    let claude = zenSegments(for: state.claude, at: now)
+    let codex = zenSegments(for: state.codex, at: now)
+    let quiet: [RenderSegment] = [state.claude.hasLoaded ? .checkmark(quietColor) : .text("∞", quietColor)]
+    return [claude.isEmpty ? quiet : claude, codex].filter { !$0.isEmpty }
+}
+
+private func hasWarning(state: AppState, at now: Date) -> Bool {
+    state.enabledProviders.contains { provider in
+        if state.isZenMode {
+            return [provider.fiveHour, provider.sevenDay].contains { zenColor(for: $0, at: now) != nil }
+        }
+        return warningColor(for: activeWindow(provider.fiveHour.usage, at: now)?.utilization ?? 0) != nil
+    }
+}
+
+func renderStatusImage(state: AppState, at now: Date = Date()) -> NSImage {
+    let providerSegments = state.isZenMode
+        ? zenProviderSegments(state: state, at: now)
+        : state.enabledProviders.map { statusSegments(for: $0, at: now) }
+    let segments = Array(providerSegments.joined(separator: [RenderSegment.separator("│", NSColor.labelColor)]))
 
     var totalWidth: CGFloat = 0
     for (index, segment) in segments.enumerated() {
@@ -422,7 +584,7 @@ func renderStatusImage(state: AppState) -> NSImage {
         }
     }
     image.unlockFocus()
-    image.isTemplate = !hasWarning
+    image.isTemplate = !hasWarning(state: state, at: now)
     return image
 }
 
@@ -465,28 +627,34 @@ private struct ProviderMenuRows {
         header = NSMenuItem(title: provider.name, action: nil, keyEquivalent: "")
     }
 
-    func update(at now: Date) {
+    func update(at now: Date, isEnabled: Bool, isZenMode: Bool) {
         for item in [header, fiveHour, sevenDay, separator] {
-            item.isHidden = !provider.isEnabled
+            item.isHidden = !isEnabled
         }
         fiveHour.title = usageRowTitle(
             "5h limit",
-            window: activeWindow(provider.fiveHour, at: now),
+            window: activeWindow(provider.fiveHour.usage, at: now),
             hasLoaded: provider.hasLoaded,
             resetsIn: formatFiveHour(resetsAt:),
             resetFormatter: fiveHourResetFormatter
         )
         sevenDay.title = usageRowTitle(
             "Weekly limit",
-            window: activeWindow(provider.sevenDay, at: now),
+            window: activeWindow(provider.sevenDay.usage, at: now),
             hasLoaded: provider.hasLoaded,
             resetsIn: formatSevenDay(resetsAt:),
             resetFormatter: sevenDayResetFormatter
         )
+        guard isZenMode else { return }
+        for (item, limit) in [(fiveHour, provider.fiveHour), (sevenDay, provider.sevenDay)] {
+            if let forecast = limit.forecast, zenColor(for: limit, at: now) != nil {
+                item.title += " • \(paceString(forecast, at: now)) to limit"
+            }
+        }
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let state = AppState()
     private var statusItem: NSStatusItem!
     private var fetchTimer: Timer?
@@ -519,6 +687,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let codexItem = NSMenuItem(title: "Enable Codex support", action: #selector(toggleCodex(_:)), keyEquivalent: "")
         codexItem.state = state.codex.isEnabled ? .on : .off
         menu.addItem(codexItem)
+        let zenItem = NSMenuItem(title: "Zen mode", action: #selector(toggleZenMode(_:)), keyEquivalent: "")
+        zenItem.state = state.isZenMode ? .on : .off
+        menu.addItem(zenItem)
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Refresh now", action: #selector(refreshNow), keyEquivalent: "r"))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
@@ -528,6 +699,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard menuItem.action == #selector(toggleCodex(_:)) else { return true }
+        menuItem.state = state.isEnabled(state.codex) ? .on : .off
+        return !state.isZenMode
+    }
+
     @objc private func toggleCodex(_ sender: NSMenuItem) {
         let isEnabled = !state.codex.isEnabled
         Settings.codexEnabled = isEnabled
@@ -535,6 +712,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sender.state = isEnabled ? .on : .off
         redraw()
         if isEnabled {
+            refresh(state.codex)
+        }
+    }
+
+    @objc private func toggleZenMode(_ sender: NSMenuItem) {
+        let isZenMode = !state.isZenMode
+        Settings.zenMode = isZenMode
+        state.isZenMode = isZenMode
+        sender.state = isZenMode ? .on : .off
+        redraw()
+        if isZenMode, !state.codex.isEnabled {
             refresh(state.codex)
         }
     }
@@ -555,8 +743,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         provider.fetch { [weak self] result in
             guard let self = self else { return }
             if let result = result {
-                provider.fiveHour = result.fiveHour
-                provider.sevenDay = result.sevenDay
+                provider.fiveHour.record(result.fiveHour)
+                provider.sevenDay.record(result.sevenDay)
                 provider.hasLoaded = true
             }
             self.redraw()
@@ -567,7 +755,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = renderStatusImage(state: state)
         let now = Date()
         for rows in menuRows {
-            rows.update(at: now)
+            rows.update(at: now, isEnabled: state.isEnabled(rows.provider), isZenMode: state.isZenMode)
         }
     }
 }
