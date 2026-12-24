@@ -12,24 +12,36 @@ struct WindowUsage {
 typealias UsageSnapshot = (fiveHour: WindowUsage?, sevenDay: WindowUsage?)
 typealias UsageFetcher = (@escaping (UsageSnapshot?) -> Void) -> Void
 
+enum Settings {
+    private static let codexEnabledKey = "codexEnabled"
+
+    static var codexEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: codexEnabledKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: codexEnabledKey) }
+    }
+}
+
 final class ProviderState {
     let name: String
     let fetch: UsageFetcher
+    var isEnabled: Bool
     var fiveHour: WindowUsage?
     var sevenDay: WindowUsage?
     var hasLoaded = false
 
-    init(name: String, fetch: @escaping UsageFetcher) {
+    init(name: String, isEnabled: Bool = true, fetch: @escaping UsageFetcher) {
         self.name = name
+        self.isEnabled = isEnabled
         self.fetch = fetch
     }
 }
 
 final class AppState {
-    let providers = [
-        ProviderState(name: "Claude Code", fetch: fetchClaudeUsage),
-        ProviderState(name: "Codex", fetch: fetchCodexUsage),
-    ]
+    let claude = ProviderState(name: "Claude Code", fetch: fetchClaudeUsage)
+    let codex = ProviderState(name: "Codex", isEnabled: Settings.codexEnabled, fetch: fetchCodexUsage)
+
+    var providers: [ProviderState] { [claude, codex] }
+    var enabledProviders: [ProviderState] { providers.filter(\.isEnabled) }
 }
 
 func readClaudeToken() -> String? {
@@ -381,11 +393,11 @@ private func statusSegments(for provider: ProviderState, at now: Date) -> [Rende
 
 func renderStatusImage(state: AppState) -> NSImage {
     let now = Date()
-    let hasWarning = state.providers.contains {
+    let hasWarning = state.enabledProviders.contains {
         warningColor(for: activeWindow($0.fiveHour, at: now)?.utilization ?? 0) != nil
     }
     let segments = Array(
-        state.providers
+        state.enabledProviders
             .map { statusSegments(for: $0, at: now) }
             .joined(separator: [RenderSegment.separator(NSColor.labelColor)])
     )
@@ -446,6 +458,7 @@ private struct ProviderMenuRows {
     let header: NSMenuItem
     let fiveHour = NSMenuItem(title: "5h limit: loading…", action: nil, keyEquivalent: "")
     let sevenDay = NSMenuItem(title: "Weekly limit: loading…", action: nil, keyEquivalent: "")
+    let separator = NSMenuItem.separator()
 
     init(provider: ProviderState) {
         self.provider = provider
@@ -453,6 +466,9 @@ private struct ProviderMenuRows {
     }
 
     func update(at now: Date) {
+        for item in [header, fiveHour, sevenDay, separator] {
+            item.isHidden = !provider.isEnabled
+        }
         fiveHour.title = usageRowTitle(
             "5h limit",
             window: activeWindow(provider.fiveHour, at: now),
@@ -498,14 +514,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 item.isEnabled = false
                 menu.addItem(item)
             }
-            menu.addItem(NSMenuItem.separator())
+            menu.addItem(rows.separator)
         }
+        let codexItem = NSMenuItem(title: "Enable Codex support", action: #selector(toggleCodex(_:)), keyEquivalent: "")
+        codexItem.state = state.codex.isEnabled ? .on : .off
+        menu.addItem(codexItem)
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Refresh now", action: #selector(refreshNow), keyEquivalent: "r"))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q"))
         for item in menu.items where item.action != nil {
             item.target = self
         }
         return menu
+    }
+
+    @objc private func toggleCodex(_ sender: NSMenuItem) {
+        let isEnabled = !state.codex.isEnabled
+        Settings.codexEnabled = isEnabled
+        state.codex.isEnabled = isEnabled
+        sender.state = isEnabled ? .on : .off
+        redraw()
+        if isEnabled {
+            refresh(state.codex)
+        }
     }
 
     @objc private func refreshNow() {
@@ -517,16 +548,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refresh() {
-        for provider in state.providers {
-            provider.fetch { [weak self] result in
-                guard let self = self else { return }
-                if let result = result {
-                    provider.fiveHour = result.fiveHour
-                    provider.sevenDay = result.sevenDay
-                    provider.hasLoaded = true
-                }
-                self.redraw()
+        state.enabledProviders.forEach(refresh)
+    }
+
+    private func refresh(_ provider: ProviderState) {
+        provider.fetch { [weak self] result in
+            guard let self = self else { return }
+            if let result = result {
+                provider.fiveHour = result.fiveHour
+                provider.sevenDay = result.sevenDay
+                provider.hasLoaded = true
             }
+            self.redraw()
         }
     }
 

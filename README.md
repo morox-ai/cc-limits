@@ -25,11 +25,13 @@ Bars stay monochrome until they matter: amber above 60%, red above 80%.
 
 The menu adds the 7-day window for both, plus Refresh now (⌘R) and Quit (⌘Q).
 
+Don't use Codex? Untick Enable Codex support in the menu. The app hides that side and stops reading the Codex credential.
+
 A dim `∞` means that side has not loaded yet. Usually you are signed out, Codex is using an API key instead of a ChatGPT login, or keychain access has not been granted.
 
 ## What it touches
 
-There is no account, API key or settings screen. The app reuses the credentials already on your machine.
+There is no account to create or API key to enter. The app reuses the credentials already on your machine.
 
 | Service | Credential | Usage endpoint |
 | --- | --- | --- |
